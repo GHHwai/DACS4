@@ -215,8 +215,24 @@
         renderConvList();
     }
 
+    // The AI finished scanning a message that the browser may already have shown.
+    function applyFlagged(d) {
+        const s = state.store.get(d.conversation_id);
+        const m = s?.list.find((x) => x.id === d.message_id);
+        if (m) {
+            m.spam_label = d.spam_label;
+            m.spam_score = d.spam_score;
+            m.spam_reasons = d.spam_reasons || [];
+        }
+        const conv = state.convs.get(d.conversation_id);
+        if (conv?.last_message?.id === d.message_id) {
+            conv.last_message = { ...conv.last_message, spam_label: d.spam_label, spam_score: d.spam_score, spam_reasons: d.spam_reasons || [] };
+        }
+        if (state.activeId === d.conversation_id) renderMessages();
+    }
+
     /* ------------------------------------------------------------------ */
-    /* Data loading                                                         */
+    /* Data loading                                                        */
     /* ------------------------------------------------------------------ */
     function setConversations(list) {
         const next = new Map();
@@ -442,6 +458,20 @@
         $('#btn-info').hidden = c.type !== 'group';
     }
 
+    // Warning shown under a message the AI flagged, with the reasons it gave (all text, never HTML).
+    function spamNotice(m) {
+        const scam = m.spam_label === 'scam';
+        const box = h('div', { class: `spam-note ${scam ? 'scam' : 'spam'}` },
+            h('strong', {}, scam
+                ? '⚠️ Possible scam. Do not send money, share OTP codes or open links.'
+                : '⚠️ Possible spam or advertising.'));
+        if (m.spam_reasons?.length) {
+            box.append(h('div', { class: 'why' }, 'Why was this flagged?'),
+                h('ul', {}, m.spam_reasons.map((r) => h('li', {}, r))));
+        }
+        return box;
+    }
+
     function messageNode(m, prev, conv) {
         const mine = m.user?.id === state.me.id;
         const cont = prev && prev.type !== 'system' && prev.user?.id === m.user?.id
@@ -453,7 +483,7 @@
             content.push(h('div', { class: 'bubble deleted' }, mine ? 'You recalled a message' : 'Message recalled'));
         } else {
             const flagged = m.spam_label === 'spam' || m.spam_label === 'scam';
-            const bubble = h('div', { class: `bubble${flagged ? ' flagged' : ''}` });
+            const bubble = h('div', { class: `bubble${flagged ? ` flagged ${m.spam_label}` : ''}` });
             if (m.attachments?.length) {
                 const wrap = h('div', { class: 'attachments' });
                 for (const a of m.attachments) {
@@ -469,7 +499,7 @@
             }
             if (m.body) bubble.append(document.createTextNode(m.body));
             content.push(bubble);
-            if (flagged) content.push(h('div', { class: 'meta' }, `⚠️ Flagged as possible ${m.spam_label}`));
+            if (flagged) content.push(spamNotice(m));
         }
 
         const meta = h('div', { class: 'meta' }, fmtTime(m.created_at));
@@ -805,6 +835,9 @@
                 break;
             case 'message_deleted':
                 applyDeleted(data.conversation_id, data.message_id);
+                break;
+            case 'message_flagged':
+                applyFlagged(data);
                 break;
             case 'read': {
                 const conv = state.convs.get(data.conversation_id);

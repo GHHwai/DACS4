@@ -49,12 +49,20 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Spam / scam detection (future AI module plugs in here)
+    | Spam / scam detection
     |--------------------------------------------------------------------------
-    | Bind a real implementation of App\Contracts\SpamDetector in
-    | AppServiceProvider and flip CHAT_SPAM_ENABLED=true.
+    | Text messages are sent to the Python model in /spam-ai (spam-ai/serve.py) through
+    | App\Services\HttpSpamDetector. It is fail-open: if the service is down or slow the
+    | message is delivered unscanned. Set CHAT_SPAM_ENABLED=false to switch scanning off.
     */
     'spam' => [
-        'enabled' => (bool) env('CHAT_SPAM_ENABLED', false),
+        'enabled' => (bool) env('CHAT_SPAM_ENABLED', true),
+        'driver' => env('CHAT_SPAM_DRIVER', 'http'),            // http | null
+        'url' => env('CHAT_SPAM_URL', 'http://127.0.0.1:8001'),
+        'connect_timeout' => (float) env('CHAT_SPAM_CONNECT_TIMEOUT', 0.2),   // seconds
+        'timeout' => (float) env('CHAT_SPAM_TIMEOUT', 0.5),                   // seconds, whole request
+        'cooldown' => (int) env('CHAT_SPAM_COOLDOWN', 15),      // seconds to skip the AI after a failure
+        // A spam/scam verdict needs P(not ham) >= threshold, otherwise it is treated as ham.
+        'threshold' => (float) env('CHAT_SPAM_THRESHOLD', 0.5),
     ],
 ];

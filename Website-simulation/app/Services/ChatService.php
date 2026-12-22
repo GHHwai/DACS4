@@ -549,8 +549,21 @@ class ChatService
                 $message->forceFill([
                     'spam_label' => $verdict['label'],
                     'spam_score' => $verdict['score'],
+                    'spam_reasons' => $verdict['reasons'] ?? [],
                     'scanned_at' => now(),
                 ])->save();
+
+                // The gateway may already have delivered the message (it polls the DB) before the verdict
+                // was saved, so tell every member's open sockets about the flag as well.
+                if ($verdict['label'] !== 'ham') {
+                    Realtime::push($message->conversation->memberIds(), 'message_flagged', [
+                        'conversation_id' => (int) $message->conversation_id,
+                        'message_id' => (int) $message->id,
+                        'spam_label' => $verdict['label'],
+                        'spam_score' => $verdict['score'],
+                        'spam_reasons' => $verdict['reasons'] ?? [],
+                    ]);
+                }
             }
         } catch (Throwable $e) {
             // A detector outage must never block messaging.

@@ -50,7 +50,9 @@ whoami | ping | quit
 `auth_ok`, `ack {client_id, message}`, `message {message}`, `history`, `conversations`, `presence {user_id, online}`,
 `typing {conversation_id, user}`, `error {code, message, client_id?}`, `pong`, `bye`, and
 `event {event, data}` for outbox events: `friend_request`, `friend_accepted`, `friend_request_cancelled`,
-`friend_removed`, `message_deleted`, `read`, `removed_from_conversation`.
+`friend_removed`, `message_deleted`, `read`, `removed_from_conversation`, `message_flagged`
+(`{conversation_id, message_id, spam_label, spam_score, spam_reasons}`: the AI flagged a message that may already have
+been delivered; patch the bubble by `message_id`).
 
 Error codes: `unauthenticated`, `invalid_token`, `invalid_credentials`, `too_many_attempts`, `rate_limited`,
 `invalid` (validation), `forbidden`, `too_large`, `auth_timeout`, `unknown_command`, `internal_error`.
@@ -59,8 +61,11 @@ Error codes: `unauthenticated`, `invalid_token`, `invalid_credentials`, `too_man
 ```json
 {"id":12,"conversation_id":3,"type":"text|file|system","user":{"id":1,"name":"Alice","username":"alice"},
  "body":"hi","deleted":false,"attachments":[{"id":1,"name":"a.png","mime":"image/png","size":69,"is_image":true,"url":"/attachments/1"}],
- "created_at":"2026-11-13T03:30:00+00:00","spam_label":null}
+ "created_at":"2026-11-13T03:30:00+00:00",
+ "spam_label":"ham|spam|scam|null","spam_score":0.97,"spam_reasons":["contains a link","asks about an OTP / verification code"]}
 ```
+`spam_label` is `null` when the message was not scanned (not a text message, scanning off, or the AI service was down).
+`spam_score` = the model's probability that the message is **not** ham (0..1). `spam_reasons` is `[]` unless flagged.
 
 ## Delivery model (important when changing things)
 The **database is the source of truth**. Web requests and socket commands both write via `App\Services\ChatService`.

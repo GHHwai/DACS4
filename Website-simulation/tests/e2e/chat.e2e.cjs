@@ -1,5 +1,6 @@
-/* Browser end-to-end test. Needs: web server on :8000, `php artisan chat:serve` on :9501, a FRESH database
- * (php artisan migrate:fresh) and Playwright (`require("playwright")`). Run: node tests/e2e/chat.e2e.cjs */
+/* Browser end-to-end test. Needs: web server on :8000, `php artisan chat:serve` on :9501, the AI service
+ * (spam-ai/serve.py) on :8001, a FRESH database (php artisan migrate:fresh) and Playwright (`require("playwright")`).
+ * `./scripts/dev.sh` starts all three servers. Run: node tests/e2e/chat.e2e.cjs   (E2E_AI=0 skips the AI checks) */
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
@@ -125,6 +126,35 @@ async function register(browser, name, username) {
     await A.page.waitForSelector('#typing:not([hidden])', { timeout: 5000 });
     ok('typing indicator appears', (await A.page.textContent('#typing')).includes('typing'));
     await B.page.fill('#input', '');
+
+    // ---- AI spam / scam detection --------------------------------------
+    // Needs the Python model service (spam-ai/serve.py on :8001; scripts/dev.sh starts it). Skip with E2E_AI=0.
+    if (process.env.E2E_AI !== '0') {
+        ok('normal chat messages are NOT flagged (no false alarms)', (await A.page.locator('#msg-list .bubble.flagged').count()) === 0
+            && (await B.page.locator('#msg-list .bubble.flagged').count()) === 0);
+
+        await A.page.fill('#input', 'Tài khoản của bạn bị khóa, xác minh ngay tại mbbank-baomat.xyz');
+        await A.page.keyboard.press('Enter');
+        await A.page.waitForSelector('#msg-list .bubble.flagged.scam', { timeout: 8000 });
+        ok('sender sees the scam warning on their own message', (await A.page.textContent('#msg-list .spam-note.scam')).includes('Possible scam'));
+        await B.page.waitForSelector('#msg-list .bubble.flagged.scam', { timeout: 8000 });
+        ok('recipient sees the scam warning live', true);
+        const reasons = await B.page.locator('#msg-list .spam-note.scam li').allTextContents();
+        ok('warning explains WHY (reasons listed)', reasons.length >= 2, reasons.join(' | ').slice(0, 160));
+
+        await A.page.waitForTimeout(500);
+        await A.page.fill('#input', 'Giảm 50% toàn bộ váy đầm hôm nay thôi!!!');
+        await A.page.keyboard.press('Enter');
+        await B.page.waitForSelector('#msg-list .bubble.flagged.spam', { timeout: 8000 });
+        ok('advertising is flagged as spam (not scam)', (await B.page.textContent('#msg-list .spam-note.spam')).includes('spam'));
+
+        await A.page.waitForTimeout(500);
+        await A.page.fill('#input', 'ok mai 8h gặp nhau ở thư viện nha');
+        await A.page.keyboard.press('Enter');
+        await B.page.waitForSelector('#msg-list .msg:has-text("thư viện")', { timeout: 8000 });
+        await B.page.waitForTimeout(800);
+        ok('a normal message after the flagged ones stays clean', (await B.page.locator('#msg-list .bubble.flagged').count()) === 2);
+    }
 
     // ---- Attachments ---------------------------------------------------
     await A.page.setInputFiles('#file-input', [path.join(SP, 'pixel.png'), path.join(SP, 'notes.txt')]);

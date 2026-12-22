@@ -212,6 +212,18 @@ textarea { resize: none; }
 .msg.mine .bubble { background: var(--bubble-out); }
 .bubble.deleted { font-style: italic; color: var(--muted); background: transparent; border: 1px dashed var(--line); box-shadow: none; }
 .bubble.flagged { outline: 2px solid var(--danger); }
+.bubble.flagged.spam { outline-color: #e0a100; }
+
+/* Warning under a message the AI flagged as spam / scam. */
+.spam-note {
+    max-width: min(420px, 100%); margin: 4px 4px 0; padding: 6px 10px; border-radius: 10px;
+    font-size: 12.5px; line-height: 1.4; border: 1px solid; text-align: left; overflow-wrap: anywhere;
+}
+.spam-note.scam { color: var(--danger); background: color-mix(in srgb, var(--danger) 10%, var(--panel)); border-color: color-mix(in srgb, var(--danger) 45%, var(--line)); }
+.spam-note.spam { color: #9a6b00; background: color-mix(in srgb, #e0a100 12%, var(--panel)); border-color: color-mix(in srgb, #e0a100 50%, var(--line)); }
+@media (prefers-color-scheme: dark) { .spam-note.spam { color: #f0b429; } }
+.spam-note .why { margin-top: 4px; font-size: 11.5px; color: var(--muted); }
+.spam-note ul { margin: 2px 0 0; padding-left: 18px; color: var(--text); }
 .meta { font-size: 11px; color: var(--muted); margin: 2px 6px 0; display: flex; gap: 8px; align-items: center; }
 .meta .link { background: none; border: 0; color: var(--muted); cursor: pointer; padding: 0; font: inherit; text-decoration: underline; }
 .meta .link:hover { color: var(--danger); }

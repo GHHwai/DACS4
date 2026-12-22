@@ -14,13 +14,14 @@ class Message extends Model
 
     protected $fillable = [
         'conversation_id', 'user_id', 'type', 'body',
-        'spam_label', 'spam_score', 'scanned_at', 'deleted_at',
+        'spam_label', 'spam_score', 'spam_reasons', 'scanned_at', 'deleted_at',
     ];
 
     protected function casts(): array
     {
         return [
             'spam_score' => 'float',
+            'spam_reasons' => 'array',
             'scanned_at' => 'datetime',
             'deleted_at' => 'datetime',
         ];
@@ -56,6 +57,8 @@ class Message extends Model
             'attachments' => $deleted ? [] : $this->attachments->map(fn (Attachment $a) => $a->toPayload())->all(),
             'created_at' => $this->created_at?->toIso8601String(),
             'spam_label' => $this->spam_label,
+            'spam_score' => $this->spam_score,
+            'spam_reasons' => $this->spam_label && $this->spam_label !== 'ham' ? ($this->spam_reasons ?? []) : [],
         ];
     }
 }
